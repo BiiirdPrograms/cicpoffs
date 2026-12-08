@@ -94,6 +94,10 @@ void* (fuse_fn_init)        (struct fuse_conn_info* conn, struct fuse_config* cf
 		logmsg("Path must be absolute.");
 		exit(ENOENT);
 	}
+	cfg->use_ino = 1;
+  cfg->entry_timeout = 0;
+  cfg->attr_timeout = 0;
+  cfg->negative_timeout = 0;
 	
 	return NULL;
 };
