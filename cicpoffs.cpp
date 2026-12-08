@@ -14,6 +14,7 @@
 #include <sstream>
 #include <string>
 #include <vector>
+#include <cctype>
 extern "C"{
 #include <ulockmgr.h>
 #include <errno.h>
@@ -333,7 +334,15 @@ int   (fuse_fn_readdir)     (const char* path, void* buf, fuse_fill_dir_t filler
 		struct stat st;
 		st.st_ino = de->d_ino;
 		st.st_mode = de->d_type << 12;
-		if (filler(buf, de->d_name, &st, telldir(dp), FUSE_FILL_DIR_PLUS)) break;
+
+  // Force lowercase names
+  char lower_name[NAME_MAX + 1];
+  size_t j = 0;
+  for (; de->d_name[j] && j < NAME_MAX; j++) {
+      lower_name[j] = tolower((unsigned char)de->d_name[j]);
+  }
+  lower_name[j] = '\0';
+		if (filler(buf, lower_name, &st, telldir(dp), FUSE_FILL_DIR_PLUS)) break;
 	}
 	return 0;
 };
