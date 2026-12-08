@@ -127,9 +127,9 @@ void* (fuse_fn_init)        (struct fuse_conn_info* conn, struct fuse_config* cf
 		exit(ENOENT);
 	}
 	cfg->use_ino = 1;
-  cfg->entry_timeout = 0;
-  cfg->attr_timeout = 0;
-  cfg->negative_timeout = 0;
+  cfg->entry_timeout = 3.0;
+  cfg->attr_timeout = 3.0;
+  cfg->negative_timeout = 3.0;
 	
   load_ignored_paths();
   
@@ -326,23 +326,24 @@ int   (fuse_fn_readdir)     (const char* path, void* buf, fuse_fill_dir_t filler
 	seekdir(dp, off);
 	struct dirent *de;
 	while((de = readdir(dp)) != NULL){
-  std::string child = std::string(path) == "/"
-      ? "/" + std::string(de->d_name)
-      : std::string(path) + "/" + std::string(de->d_name);
-  if (is_ignored(child.c_str())) continue;
+    std::string child = std::string(path) == "/"
+        ? "/" + std::string(de->d_name)
+        : std::string(path) + "/" + std::string(de->d_name);
+    if (is_ignored(child.c_str())) continue;
 
-		struct stat st;
-		st.st_ino = de->d_ino;
-		st.st_mode = de->d_type << 12;
+      struct stat st;
+      st.st_ino = de->d_ino;
+      st.st_mode = de->d_type << 12;
 
-  // Force lowercase names
-  char lower_name[NAME_MAX + 1];
-  size_t j = 0;
-  for (; de->d_name[j] && j < NAME_MAX; j++) {
-      lower_name[j] = tolower((unsigned char)de->d_name[j]);
-  }
-  lower_name[j] = '\0';
-		if (filler(buf, lower_name, &st, telldir(dp), FUSE_FILL_DIR_PLUS)) break;
+    // Force lowercase names
+    char lower_name[NAME_MAX + 1];
+    size_t j = 0;
+    for (; de->d_name[j] && j < NAME_MAX; j++) {
+        lower_name[j] = tolower((unsigned char)de->d_name[j]);
+    }
+    lower_name[j] = '\0';
+    if (filler(buf, lower_name, NULL, telldir(dp), (enum fuse_fill_dir_flags)0)) break;
+		// if (filler(buf, lower_name, &st, telldir(dp), FUSE_FILL_DIR_PLUS)) break;
 	}
 	return 0;
 };
