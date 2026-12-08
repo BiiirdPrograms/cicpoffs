@@ -9,6 +9,11 @@
 
 #include "cicpoffs.hpp"
 #include "cicpps.hpp"
+#include <cstdlib>
+#include <cstring>
+#include <sstream>
+#include <string>
+#include <vector>
 extern "C"{
 #include <ulockmgr.h>
 #include <errno.h>
@@ -26,6 +31,32 @@ extern "C"{
 }
 
 #define VERSION "0.0.2"
+
+static std::vector<std::string> ignored_paths;
+
+static void load_ignored_paths() {
+  const char* env = std::getenv("CICPOFFS_IGNORE");
+  if (!env || !*env) return;
+  std::stringstream ss(env);
+  std::string item;
+  while (std::getline(ss, item, ':')) {
+    if (item.empty()) continue;
+    if (item[0] != '/') item = "/" + item;
+    while (item.size() > 1 && item.back() == '/') item.pop_back();
+    ignored_paths.push_back(item);
+  }
+}
+
+static bool is_ignored(const char* path) {
+  for (const auto& ign : ignored_paths) {
+    size_t len = ign.size();
+    if (strcasecmp(path, ign.c_str()) == 0 ||
+      (strncasecmp(path, ign.c_str(), len) == 0 && path[len] == '/')) {
+      return true;
+    }
+  }
+  return false;
+}
 
 static struct fuse_operations operations = {
 	.getattr = fuse_fn_getattr,
@@ -99,6 +130,9 @@ void* (fuse_fn_init)        (struct fuse_conn_info* conn, struct fuse_config* cf
   cfg->attr_timeout = 0;
   cfg->negative_timeout = 0;
 	
+  load_ignored_paths();
+  
+
 	return NULL;
 };
 
@@ -107,6 +141,8 @@ void  (fuse_fn_destroy)     (void* private_data){
 };
 
 int   (fuse_fn_getattr)     (const char* path, struct stat* stbuf, struct fuse_file_info* fi){
+  if (is_ignored(path)) return -ENOENT;
+
 	const char* correctpath = correct_case_sensitivity_for(read_source_directory, path);
 	int retval = stat(correctpath, stbuf);
 	free((void*) correctpath);
@@ -289,6 +325,11 @@ int   (fuse_fn_readdir)     (const char* path, void* buf, fuse_fill_dir_t filler
 	seekdir(dp, off);
 	struct dirent *de;
 	while((de = readdir(dp)) != NULL){
+  std::string child = std::string(path) == "/"
+      ? "/" + std::string(de->d_name)
+      : std::string(path) + "/" + std::string(de->d_name);
+  if (is_ignored(child.c_str())) continue;
+
 		struct stat st;
 		st.st_ino = de->d_ino;
 		st.st_mode = de->d_type << 12;
